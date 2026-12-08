@@ -11,7 +11,7 @@ Requires macOS 15 or later. Liquid Glass needs macOS 26; earlier versions get a 
 
 ## Install
 
-Download `TabWM-1.8.zip` from the [latest release](https://github.com/jhnmks/TabWM/releases/latest), unzip it, move `TabWM.app` to `/Applications`, and open it. Or build it from source (see [Building](#building)).
+Download `TabWM-1.9.zip` from the [latest release](https://github.com/jhnmks/TabWM/releases/latest), unzip it, move `TabWM.app` to `/Applications`, and open it. Or build it from source (see [Building](#building)).
 
 TabWM isn't notarized, so macOS blocks the first launch. Open **System Settings → Privacy & Security** and click **Open Anyway**, or run `xattr -dr com.apple.quarantine /Applications/TabWM.app`.
 
@@ -30,7 +30,8 @@ Turn off Stage Manager: grouping pauses while it is on. If you use 🌐 as the l
 **Make a group**
 
 - Hold 🌐 and drag a window onto another. Release when the blue “Release to group” highlight appears.
-- Press 🌐 G to group every window on the current desktop.
+- Press 🌐 G to group every eligible window on the current desktop. With just one window, it creates a one-tab group you can add windows to later.
+- Keep separate groups on different desktops. Grouping and the window picker stay on the current desktop.
 - Use **Group Windows…** in the menu bar to pick windows from a list.
 - New windows join the group you were working in (you can turn this off).
 

@@ -489,13 +489,23 @@ final class AppController: NSObject, ObservableObject, NSMenuDelegate {
             let service = SMAppService.mainApp
             loginItemMessage = nil
             do {
-                if settings.launchAtLogin && service.status == .notRegistered { try service.register() }
-                else if !settings.launchAtLogin && service.status != .notRegistered { try service.unregister() }
-                if settings.launchAtLogin && service.status == .requiresApproval { loginItemMessage = "Approve TabWM in System Settings → General → Login Items." }
+                if settings.launchAtLogin {
+                    if service.status != .enabled && service.status != .requiresApproval { try service.register() }
+                    switch service.status {
+                    case .enabled: break
+                    case .requiresApproval:
+                        loginItemMessage = "Approve TabWM in System Settings → General → Login Items. Startup is not enabled until you approve it."
+                    case .notRegistered, .notFound:
+                        settings.launchAtLogin = false
+                        loginItemMessage = "macOS did not enable TabWM at login (status: \(service.status.rawValue)). Run the installed copy in /Applications and try again."
+                    @unknown default:
+                        settings.launchAtLogin = false
+                        loginItemMessage = "macOS returned an unknown login-item status. Check System Settings → General → Login Items."
+                    }
+                } else if service.status != .notRegistered { try service.unregister() }
             } catch {
                 settings.launchAtLogin = service.status == .enabled
-                // Ad-hoc signed builds outside /Applications are commonly refused by macOS.
-                loginItemMessage = "macOS refused to add TabWM as a login item. Move TabWM.app to /Applications and try again, or add it in System Settings → General → Login Items."
+                loginItemMessage = "Could not update login startup: \(error.localizedDescription) (\((error as NSError).domain), code \((error as NSError).code)). Run the installed copy in /Applications, or manage it in System Settings → General → Login Items."
             }
             appliedLoginPreference = settings.launchAtLogin
         }
@@ -757,7 +767,7 @@ final class AppController: NSObject, ObservableObject, NSMenuDelegate {
         // On-screen windows are the ones on the current Space (and not minimized/hidden).
         let visible = eligibleWindows.filter { $0.isOnScreen && order.contains($0.id) }
             .sorted { (order.firstIndex(of: $0.id) ?? .max) < (order.firstIndex(of: $1.id) ?? .max) }
-        guard visible.count >= 2 else { status = "There are fewer than two windows on this Space."; return }
+        guard !visible.isEmpty else { status = "There are no eligible windows on this Space."; return }
         guard let anchorID = GroupEngine.groupingAnchor(eligibleIDs: visible.map(\.id),
                                                        focusedID: system.liveFocusedWindowID() ?? system.focusedWindowID) else { return }
         guard let anchor = window(anchorID), engine.group(containing: anchorID)?.isLocked != true else { return }
@@ -765,6 +775,7 @@ final class AppController: NSObject, ObservableObject, NSMenuDelegate {
             if let current = engine.group(containing: anchorID), current.members.contains(w.id) { continue }
             engine.group(w, with: anchor)
         }
+        if visible.count == 1 { engine.createGroup(with: anchor) }
         guard engine.group(containing: anchorID) != nil else { return }
         engine.activate(anchorID)
         layoutGroup(containing: anchorID)

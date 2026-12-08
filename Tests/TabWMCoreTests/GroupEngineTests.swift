@@ -33,6 +33,26 @@ final class GroupEngineTests: XCTestCase {
         XCTAssertEqual(GroupEngine.groupingAnchor(eligibleIDs: [3, 4], focusedID: 4), 4)
         XCTAssertEqual(GroupEngine.groupingAnchor(eligibleIDs: [3, 4], focusedID: nil), 3)
     }
+    func testExplicitSingleWindowGroupCanGrowAndClose() {
+        let engine = GroupEngine()
+        engine.createGroup(with: window(1))
+        XCTAssertEqual(engine.groups.count, 1)
+        XCTAssertEqual(engine.groups[0].members, [1])
+        XCTAssertEqual(engine.groups[0].activeWindowID, 1)
+        engine.reconcile(windows: [window(1)], settings: AppSettings())
+        XCTAssertEqual(engine.groups.count, 1)
+        engine.createGroup(with: window(1))
+        XCTAssertEqual(engine.groups.count, 1)
+        engine.group(window(2), with: window(1))
+        XCTAssertEqual(Set(engine.groups[0].members), [1, 2])
+        engine.evict(all: [1, 2])
+        XCTAssertTrue(engine.groups.isEmpty)
+        engine.createGroup(with: window(3))
+        engine.evict(3)
+        XCTAssertTrue(engine.groups.isEmpty)
+        engine.createGroup(with: window(0))
+        XCTAssertTrue(engine.groups.isEmpty)
+    }
     func testGroupingDoesNotDuplicateAndChoosesSuccessor() {
         let engine = GroupEngine()
         engine.group(window(1), with: window(2))

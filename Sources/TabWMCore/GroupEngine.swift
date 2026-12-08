@@ -58,6 +58,14 @@ public final class GroupEngine {
         missingSweeps = missingSweeps.filter { members.contains($0.key) }
         if before != groups { onChange?() }
     }
+    /// Explicitly starts a one-tab group, independently of the policy for a group shrinking
+    /// after members leave. Existing groups, including locked ones, are left unchanged.
+    public func createGroup(with window: WindowInfo) {
+        guard window.id != 0, index(window.id) == nil else { return }
+        change {
+            groups.append(WindowGroup(members: [window.id], activeWindowID: window.id, frame: window.frame))
+        }
+    }
     /// Puts `source` and `target` in one group. An existing group never changes its frame:
     /// whatever joins it takes the group's size and position. Only two loose windows start a
     /// new group, which takes the frame of the window being dropped onto (`target`).
