@@ -9,7 +9,15 @@ import os
 @main
 struct TabWMApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
-    var body: some Scene { Settings { EmptyView() } }
+    var body: some Scene {
+        Settings { EmptyView() }
+            .commands {
+                CommandGroup(replacing: .appSettings) {
+                    Button("Settings…") { delegate.controller?.showSettings() }
+                        .keyboardShortcut(",", modifiers: .command)
+                }
+            }
+    }
 }
 
 @MainActor
