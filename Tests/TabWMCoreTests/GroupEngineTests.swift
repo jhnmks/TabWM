@@ -14,6 +14,25 @@ final class GroupEngineTests: XCTestCase {
     func window(_ id: UInt32, onScreen: Bool = true) -> WindowInfo {
         WindowInfo(id: id, pid: 42, appName: "Editor", bundleID: "app.editor", title: "Document \(id)", frame: CGRect(x: 10, y: 20, width: 800, height: 600), isOnScreen: onScreen)
     }
+    func testGroupingOnAnotherDesktopDoesNotAbsorbExistingGroup() {
+        let engine = GroupEngine()
+        engine.group(window(1), with: window(2))
+        let original = engine.groups[0]
+        // Focus still reports desktop one's window, but only desktop two is eligible.
+        let anchor = GroupEngine.groupingAnchor(eligibleIDs: [3, 4], focusedID: original.activeWindowID)
+        XCTAssertEqual(anchor, 3)
+        engine.group(window(4), with: window(anchor!))
+        XCTAssertEqual(engine.groups.count, 2)
+        XCTAssertEqual(engine.groups[0], original)
+        XCTAssertEqual(Set(engine.groups[1].members), [3, 4])
+        engine.activate(3)
+        XCTAssertEqual(engine.groups[0], original)
+    }
+    func testGroupingAnchorOnlyUsesEligibleWindows() {
+        XCTAssertNil(GroupEngine.groupingAnchor(eligibleIDs: [], focusedID: 1))
+        XCTAssertEqual(GroupEngine.groupingAnchor(eligibleIDs: [3, 4], focusedID: 4), 4)
+        XCTAssertEqual(GroupEngine.groupingAnchor(eligibleIDs: [3, 4], focusedID: nil), 3)
+    }
     func testGroupingDoesNotDuplicateAndChoosesSuccessor() {
         let engine = GroupEngine()
         engine.group(window(1), with: window(2))

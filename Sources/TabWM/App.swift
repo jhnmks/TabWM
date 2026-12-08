@@ -596,11 +596,16 @@ final class AppController: NSObject, ObservableObject, NSMenuDelegate {
     /// window that opened as part of a drag (the drag decides where it goes).
     func autoGroup(_ fresh: [WindowInfo]) {
         guard settings.newWindowPolicy != "off", !engine.groups.isEmpty, NSEvent.pressedMouseButtons & 1 == 0 else { return }
+        let onScreen = Set(WindowSystem.liveZOrder())
         for w in fresh {
             guard eligibleWindows.contains(where: { $0.id == w.id }), w.isOnScreen,
                   engine.group(containing: w.id) == nil else { continue }
+            guard onScreen.contains(w.id), let space = SkyLight.shared.space(of: w.id) else { continue }
             let candidates = engine.groups.filter { group in
-                !group.isLocked && group.members.contains { id in window(id).map { $0.isOnScreen && !$0.isMinimized } ?? false }
+                !group.isLocked && group.members.contains { id in
+                    onScreen.contains(id) && SkyLight.shared.space(of: id) == space &&
+                    (window(id).map { !$0.isMinimized && !$0.isFullscreen } ?? false)
+                }
             }
             // The group you were working in: the most recently focused visible group.
             let target = candidates.max { (lastFocusedGroupAt[$0.id] ?? 0) < (lastFocusedGroupAt[$1.id] ?? 0) }
@@ -659,6 +664,10 @@ final class AppController: NSObject, ObservableObject, NSMenuDelegate {
     func makeGroup(_ source: UInt32, _ target: UInt32) {
         guard !stageManagerEnabled else { status="Turn off Stage Manager to group windows.";return }
         guard let a = window(source), let b = window(target), !settings.excludedBundleIDs.contains(a.bundleID), !settings.excludedBundleIDs.contains(b.bundleID) else { return }
+        if let sourceSpace = SkyLight.shared.space(of: source), let targetSpace = SkyLight.shared.space(of: target), sourceSpace != targetSpace {
+            status = "Choose windows on the same desktop to make a group."
+            return
+        }
         if let fixed = [a, b].first(where: { system.fixedSizeWindows.contains($0.id) }) {
             status = "\(fixed.appName) has a fixed-size window and can't be grouped."; return
         }
@@ -679,6 +688,7 @@ final class AppController: NSObject, ObservableObject, NSMenuDelegate {
     var focusedGroup: TabWMCore.WindowGroup? {
         // The census copy as a fallback only when Accessibility can't answer in time.
         guard let focused = system.liveFocusedWindowID() ?? system.focusedWindowID else { return nil }
+        guard WindowSystem.liveZOrder().contains(focused) else { return nil }
         return engine.group(containing: focused)
     }
     /// Jumps to the tab at `index` (0-based) in the focused group, and briefly shows every tab's
@@ -748,7 +758,8 @@ final class AppController: NSObject, ObservableObject, NSMenuDelegate {
         let visible = eligibleWindows.filter { $0.isOnScreen && order.contains($0.id) }
             .sorted { (order.firstIndex(of: $0.id) ?? .max) < (order.firstIndex(of: $1.id) ?? .max) }
         guard visible.count >= 2 else { status = "There are fewer than two windows on this Space."; return }
-        let anchorID = focusedGroup?.activeWindowID ?? system.focusedWindowID.flatMap { id in visible.first { $0.id == id }?.id } ?? visible[0].id
+        guard let anchorID = GroupEngine.groupingAnchor(eligibleIDs: visible.map(\.id),
+                                                       focusedID: system.liveFocusedWindowID() ?? system.focusedWindowID) else { return }
         guard let anchor = window(anchorID), engine.group(containing: anchorID)?.isLocked != true else { return }
         for w in visible where w.id != anchorID && engine.group(containing: w.id)?.isLocked != true {
             if let current = engine.group(containing: anchorID), current.members.contains(w.id) { continue }

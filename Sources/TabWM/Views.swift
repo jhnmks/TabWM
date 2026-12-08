@@ -712,8 +712,9 @@ struct WindowPickerView: View {
     /// Only ungrouped windows: grouped ones already have a home, and the target's own group
     /// can't take its members twice.
     var available: [WindowInfo] {
-        controller.eligibleWindows.filter { w in
-            w.id != target && controller.engine.group(containing: w.id) == nil &&
+        let onScreen = Set(WindowSystem.liveZOrder())
+        return controller.eligibleWindows.filter { w in
+            onScreen.contains(w.id) && w.id != target && controller.engine.group(containing: w.id) == nil &&
             (query.isEmpty || w.title.localizedCaseInsensitiveContains(query) || w.appName.localizedCaseInsensitiveContains(query))
         }
     }
@@ -722,7 +723,7 @@ struct WindowPickerView: View {
     var chosen: [UInt32] { available.map(\.id).filter(selected.contains) }
     var body: some View {
         WindowListPanel(controller: controller,
-                        prompt: target == nil ? "Find windows to group" : "Find windows to add",
+                        prompt: target == nil ? "Find windows on this desktop to group" : "Find windows on this desktop to add",
                         query: $query, ids: available.map(\.id), highlighted: $highlighted,
                         emptyText: query.isEmpty ? "Every window is already in a group." : "No ungrouped window matches “\(query)”.",
                         onSubmit: submit, onClose: close) { id, isHighlighted in

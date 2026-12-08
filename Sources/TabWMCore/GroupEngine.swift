@@ -38,6 +38,12 @@ public final class GroupEngine {
             }
         }
     }
+    /// A grouping anchor must belong to the eligible windows on the current desktop.
+    /// A stale focused ID from the previous desktop must never pull that desktop's group in.
+    public static func groupingAnchor(eligibleIDs: [UInt32], focusedID: UInt32?) -> UInt32? {
+        if let focusedID, eligibleIDs.contains(focusedID) { return focusedID }
+        return eligibleIDs.first
+    }
     public func group(containing id: UInt32) -> WindowGroup? { groups.first { $0.members.contains(id) } }
     private func index(_ id: UInt32) -> Int? { groups.firstIndex { $0.members.contains(id) } }
     private func change(_ body: () -> Void) {
